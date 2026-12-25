@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3d2b">
+<title>Mis juegos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#1f3d2b;color:#fff;font:16px system-ui,sans-serif;padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
+main{max-width:1000px;margin:auto}
+h1{font-size:clamp(2rem,7vw,3rem);font-style:italic;margin:0 0 20px}
+#lista{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));align-items:start}
+article{background:#ffd23f;color:#222;border-radius:16px;padding:16px}
+a{display:flex;gap:16px;align-items:center;color:inherit;text-decoration:none}
+a span{font-size:2.4rem}
+a b{display:block;font-size:1.2rem}
+summary{cursor:pointer;margin-top:12px;font-weight:700}
+ul{margin:8px 0 0;padding:0;list-style:none;line-height:1.7}
+#instalar{font:700 1rem system-ui;border:2px solid #fff;background:none;color:#fff;border-radius:14px;padding:12px 24px;margin-bottom:16px}
+</style>
+</head>
+<body>
+<main>
+<h1>Mis juegos</h1>
+<button id="instalar" hidden>Instalar app</button>
+<div id="lista"></div>
+</main>
+<script src="juegos.js"></script>
+<script src="comun.js"></script>
+<script>
+function pintar() {
+  const datos = Juego.leer();
+  document.getElementById('lista').innerHTML = JUEGOS.map(j => {
+    const d = datos[j.id] || { records: {}, logros: {} };
+    const logros = Object.entries(j.logros || {});
+    const ganados = logros.filter(([k]) => d.logros[k]).length;
+    const records = Object.entries(j.records || {}).map(([k, [n, u]]) => `<li>🏆 ${n}: ${d.records[k] ?? '—'} ${d.records[k] === undefined ? '' : u}</li>`);
+    return `<article><a href="${j.id}/"><span>${j.icono}</span><div><b>${j.nombre}</b>${j.desc}</div></a>
+      <details><summary>Logros ${ganados} de ${logros.length}</summary>
+      <ul>${records.join('')}${logros.map(([k, n]) => `<li>${d.logros[k] ? '✅' : '🔒'} ${n}</li>`).join('')}</ul></details></article>`;
+  }).join('');
+}
+pintar();
+addEventListener('pageshow', pintar);
+let oferta;
+const boton = document.getElementById('instalar');
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); oferta = e; boton.hidden = false; });
+boton.onclick = () => { oferta.prompt(); boton.hidden = true; };
+</script>
+</body>
+</html>
