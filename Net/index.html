@@ -1,1 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red</title>
+<style>
+:root{--bg:#f1f4fb;--tile:#fff;--ink:#1c2340;--off:#a9b1c9;--on:#0fb5a8;--lock:#dfe4f3}
+@media (prefers-color-scheme:dark){:root{--bg:#12162a;--tile:#1e2440;--ink:#eef0fa;--off:#59628a;--on:#35e0cf;--lock:#343d66}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;padding:16px;max-width:520px;margin:auto}
+header,nav{display:flex;gap:8px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:1.6rem}
+a{color:inherit}
+button,select{font:inherit;color:inherit;background:var(--tile);border:0;border-radius:12px;padding:12px;flex:1}
+button[aria-pressed=true]{background:var(--on);color:#10142a}
+#tab{display:grid;gap:3px;margin:14px 0}
+.c{padding:0;aspect-ratio:1;border-radius:8px;touch-action:manipulation}
+.c.lock{background:var(--lock)}
+svg{display:block;width:100%;height:100%;color:var(--off);transition:transform .15s}
+.on svg{color:var(--on)}
+#msg{text-align:center;min-height:1.5em;font-weight:700}
+.ej{display:flex;gap:12px;align-items:center}
+.ej svg{width:48px;height:48px;color:var(--on)}
+small{opacity:.7}
+</style>
+</head>
+<body>
+<header><h1>Red</h1><a href="../">Volver al menú</a></header>
+<p id="msg" aria-live="polite"></p>
+<div id="tab"></div>
+<nav><button id="undo">Deshacer</button><button id="pin" aria-pressed="false">📌 Fijar</button></nav>
+<nav style="margin-top:8px"><select id="niv" aria-label="Dificultad"><option value="5">Fácil 5×5</option><option value="7">Medio 7×7</option><option value="9">Difícil 9×9</option></select><button id="new">Nueva partida</button></nav>
+<details open>
+<summary><h3 style="display:inline">Cómo jugar</h3></summary>
+<p>Gira las piezas hasta que <b>todas</b> se iluminen, conectadas al centro (el cuadro amarillo).</p>
+<div class="ej" id="ej"></div>
+<p>Toca una pieza para girarla. No deben quedar cables sueltos. Activa <b>Fijar</b> y toca las piezas que ya estén bien para no moverlas por error.</p>
+</details>
+<p><small>Inspirado en “Net”, de Simon Tatham’s Portable Puzzle Collection.</small></p>
+<script>
+const $=id=>document.getElementById(id);
+const D=[[1,0,-1,4],[2,1,0,8],[4,0,1,1],[8,-1,0,2]];
+let n,m,rot,lock,hist,els,done,moves;
+const R=a=>Math.floor(Math.random()*a);
+const turn=v=>((v<<1)|(v>>3))&15;
+const bits=v=>D.filter(d=>v&d[0]).length;
+const near=(i,d)=>{const x=i%n+d[1],y=Math.floor(i/n)+d[2];return x<0||y<0||x>=n||y>=n?-1:y*n+x};
+function draw(v,src){
+let s='<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="6">';
+for(const d of D)if(v&d[0])s+=`<path d="M20 20l${d[1]*20} ${d[2]*20}"/>`;
+if(src)s+='<rect x="11" y="11" width="18" height="18" rx="3" fill="#ffc93c" stroke="none"/>';
+else if(bits(v)==1)s+='<circle cx="20" cy="20" r="8" fill="currentColor" stroke="none"/>';
+else s+='<circle cx="20" cy="20" r="3" fill="currentColor" stroke="none"/>';
+return s+'</svg>'}
+function tree(){
+for(;;){const t=Array(n*n).fill(0),seen=new Set([(n*n-1)/2]);
+while(seen.size<n*n){const op=[];
+for(const i of seen)if(bits(t[i])<3)for(const d of D){const j=near(i,d);if(j>=0&&!seen.has(j))op.push([i,j,d])}
+if(!op.length)break;const[i,j,d]=op[R(op.length)];t[i]|=d[0];t[j]|=d[3];seen.add(j)}
+if(seen.size==n*n)return t}}
+function power(){
+const c=(n*n-1)/2,s=new Set([c]),q=[c];
+while(q.length){const i=q.pop();for(const d of D){const j=near(i,d);if(j>=0&&!s.has(j)&&m[i]&d[0]&&m[j]&d[3]){s.add(j);q.push(j)}}}
+els.forEach((e,i)=>e.classList.toggle('on',s.has(i)));
+done=s.size==n*n;
+$('msg').textContent=done?`🎉 ¡Red completa en ${moves} giros!`:`Conectadas: ${s.size} de ${n*n}`}
+function spin(i,k){for(let a=0;a<(k+4)%4;a++)m[i]=turn(m[i]);rot[i]+=k*90;els[i].firstChild.style.transform=`rotate(${rot[i]}deg)`}
+function tap(i){
+if(done)return;
+if($('pin').getAttribute('aria-pressed')=='true'){lock[i]=!lock[i];els[i].classList.toggle('lock',lock[i]);return}
+if(lock[i])return;
+spin(i,1);hist.push(i);moves++;power()}
+function start(){
+n=+$('niv').value;const sol=tree(),c=(n*n-1)/2;
+do{m=sol.map(v=>{for(let k=R(4);k>0;k--)v=turn(v);return v})}while(m.every((v,i)=>v==sol[i]));
+rot=Array(n*n).fill(0);lock=[];hist=[];moves=0;
+$('tab').style.gridTemplateColumns=`repeat(${n},1fr)`;
+$('tab').innerHTML='';
+els=m.map((v,i)=>{const b=document.createElement('button');b.className='c';b.setAttribute('aria-label',`Pieza fila ${Math.floor(i/n)+1}, columna ${i%n+1}`);b.innerHTML=draw(v,i==c);b.onclick=()=>tap(i);$('tab').append(b);return b});
+power()}
+$('undo').onclick=()=>{if(done||!hist.length)return;const i=hist.pop();spin(i,-1);moves--;power()};
+$('pin').onclick=e=>e.target.setAttribute('aria-pressed',e.target.getAttribute('aria-pressed')!='true');
+$('new').onclick=start;$('niv').onchange=start;
+$('ej').innerHTML=draw(10)+draw(5)+'<span>➜</span>'+draw(10)+draw(10)+'<span>¡Unidas!</span>';
+start();
+</script>
+</body>
+</html>
 
